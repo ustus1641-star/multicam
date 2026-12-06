@@ -1,6 +1,10 @@
 package com.example.multicam
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -10,12 +14,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.example.multicam.net.MasterServer
 import com.example.multicam.net.PeerInfo
+import com.example.multicam.record.CamRecorder
 import com.example.multicam.util.Hotspot
 import com.example.multicam.util.Net
+import com.example.multicam.util.Ports
 import com.example.multicam.util.Qr
 import com.example.multicam.util.WifiPerms
+import org.json.JSONObject
 import java.security.SecureRandom
 
 class MasterActivity : AppCompatActivity() {
@@ -30,30 +38,45 @@ class MasterActivity : AppCompatActivity() {
     private lateinit var countText: TextView
     private lateinit var peersBox: LinearLayout
     private lateinit var logText: TextView
+    private lateinit var recStatus: TextView
+    private lateinit var recorder: CamRecorder
 
-    /** id телефона -> интервал смены ракурса в секундах */
     private val intervals = HashMap<String, Int>()
-
     private val rows = HashMap<String, View>()
     private var lastIds: List<String> = emptyList()
-    private val logLines = ArrayList<String>()
 
-    // данные текущего сеанса
+    private val logLines = ArrayList<String>()
+    private val main = Handler(Looper.getMainLooper())
+
     private var mode = ""
-    private var currentIp: String? = null
+    private var candidateIps: List<String> = emptyList()
     private var currentSsid: String? = null
     private var currentPass: String? = null
 
-    private var pendingAction: (() -> Unit)? = null
+    private var cameraReady = false
+    private var takeNumber = 0
+    private var recordingOn = false
 
-    private val permissionLauncher =
+    private var pendingWifiAction: (() -> Unit)? = null
+
+    private val cameraPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-            val action = pendingAction
-            pendingAction = null
+            if (grants[Manifest.permission.CAMERA] == true) {
+                startCamera()
+            } else {
+                recStatus.text = "Без разрешения на камеру запись невозможна."
+                addLog("Камера запрещена. Настройки → Приложения → MultiCam → Разрешения → Камера")
+            }
+        }
+
+    private val wifiPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val action = pendingWifiAction
+            pendingWifiAction = null
             if (grants.values.all { it }) {
                 action?.invoke()
             } else {
-                addLog("Нет разрешения на Wi-Fi. Разрешите «Устройства поблизости» в настройках приложения.")
+                addLog("Нужны разрешения: ${WifiPerms.missing(this)}")
             }
         }
 
@@ -67,27 +90,102 @@ class MasterActivity : AppCompatActivity() {
         countText = findViewById(R.id.countText)
         peersBox = findViewById(R.id.peersBox)
         logText = findViewById(R.id.logText)
+        recStatus = findViewById(R.id.recStatus)
 
+        recorder = CamRecorder(this, this, findViewById(R.id.previewView))
+        recorder.onInfo = { line -> addLog(line); recStatus.text = line }
+        recorder.onError = { line -> addLog(line); recStatus.text = line }
+        recorder.onFinished = { file ->
+            if (file != null) recStatus.text = "Готово: ${file.name}"
+        }
+
+        findViewById<Button>(R.id.btnRecord).setOnClickListener { startAll() }
+        findViewById<Button>(R.id.btnStopRecord).setOnClickListener { stopAll() }
         findViewById<Button>(R.id.btnHotspot).setOnClickListener { createHotspot() }
         findViewById<Button>(R.id.btnLan).setOnClickListener { createLan() }
         findViewById<Button>(R.id.btnRefresh).setOnClickListener { newCode() }
 
-        ipText.text = "Нажмите «Создать свою сеть» — это работает без роутера и без интернета."
+        ipText.text = "1) Создайте сеть  2) Камеры сканируют QR  3) Нажмите «Начать запись»"
+
+        requestCamera()
     }
 
-    // ---------- режим 1: мастер создаёт свою сеть ----------
+    // ---------- камера ----------
+
+    private fun requestCamera() {
+        val need = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            .filter {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }
+
+        if (need.isEmpty()) {
+            startCamera()
+        } else {
+            cameraPermLauncher.launch(need.toTypedArray())
+        }
+    }
+
+    private fun startCamera() {
+        recorder.startCamera { ok, error ->
+            cameraReady = ok
+            if (ok) {
+                recStatus.text = "Камера готова"
+                addLog("Камера готова")
+            } else {
+                recStatus.text = "Камера не запустилась: $error"
+                addLog("Камера не запустилась: $error")
+            }
+        }
+    }
+
+    // ---------- запись ----------
+
+    private fun startAll() {
+        if (!cameraReady) {
+            addLog("Камера не готова, запись не начата")
+            recStatus.text = "Камера не готова"
+            return
+        }
+
+        takeNumber++
+        val delay = 1500L
+        val take = takeNumber
+
+        val command = JSONObject()
+            .put("type", "record_start")
+            .put("delayMs", delay)
+            .put("take", take)
+
+        val sent = server?.broadcast(command) ?: 0
+        addLog("Дубль $take: команда записи отправлена камерам ($sent)")
+
+        main.postDelayed({
+            val file = recorder.startRecording("master_t$take")
+            recordingOn = file != null
+            recStatus.text = if (recordingOn) "● ИДЁТ ЗАПИСЬ, дубль $take" else "Запись не началась"
+        }, delay)
+    }
+
+    private fun stopAll() {
+        server?.broadcast(JSONObject().put("type", "record_stop"))
+        recorder.stopRecording()
+        recordingOn = false
+        addLog("Команда остановки отправлена")
+    }
+
+    // ---------- сеть ----------
 
     private fun createHotspot() {
         if (!WifiPerms.granted(this)) {
-            pendingAction = { createHotspot() }
-            permissionLauncher.launch(WifiPerms.required())
+            pendingWifiAction = { createHotspot() }
+            wifiPermLauncher.launch(WifiPerms.required())
             return
         }
 
         stopServer()
         hotspot?.stop()
         hotspot = null
-        currentIp = null
+        candidateIps = emptyList()
 
         addLog("Создаю свою сеть…")
         ipText.text = "Создаю сеть, подождите 5–10 секунд…"
@@ -97,12 +195,7 @@ class MasterActivity : AppCompatActivity() {
 
         h.start { creds, error ->
             if (creds == null) {
-                ipText.text = buildString {
-                    append("Не удалось создать сеть: ")
-                    append(error)
-                    append("\n\nЧто можно сделать: включите Wi-Fi вручную и нажмите ещё раз, ")
-                    append("либо используйте режим «Общий Wi-Fi».")
-                }
+                ipText.text = "Не удалось создать сеть: $error\nПопробуйте режим «Общий Wi-Fi роутер»."
                 addLog("Сеть не создана: $error")
                 return@start
             }
@@ -111,48 +204,57 @@ class MasterActivity : AppCompatActivity() {
     }
 
     private fun publishHotspot(creds: Hotspot.Creds) {
+        addLog("Сеть «${creds.ssid}» создана, пароль «${creds.pass}»")
+
         Thread {
-            var ip: String? = null
-            for (i in 0 until 25) {
-                ip = Net.hotspotIp()
-                if (ip != null) break
+            var list: List<String> = emptyList()
+            for (i in 0 until 30) {
+                list = Net.candidatesForAp()
+                if (list.isNotEmpty()) break
                 try {
                     Thread.sleep(200)
                 } catch (_: InterruptedException) {
                 }
             }
 
-            val foundIp = ip
+            val found = list
             runOnUiThread {
-                if (foundIp == null) {
-                    ipText.text = "Сеть «${creds.ssid}» создана, но адрес не определился.\n" +
-                        "Нажмите «Создать свою сеть» ещё раз."
-                    addLog("Сеть есть, адрес не найден")
+                addLog("Адреса телефона:\n${Net.dump()}")
+
+                if (found.isEmpty()) {
+                    ipText.text = "Сеть создана, но адрес не определился. Нажмите кнопку ещё раз."
+                    addLog("Адреса не найдены")
                     return@runOnUiThread
                 }
 
                 mode = "WIFI"
-                currentIp = foundIp
+                candidateIps = found
                 currentSsid = creds.ssid
                 currentPass = creds.pass
                 token = randomToken()
 
-                addLog("Сеть «${creds.ssid}» создана, адрес $foundIp")
+                addLog("Адрес для камер: ${found.first()}")
                 publishQr()
                 startServer()
             }
         }.start()
     }
 
-    // ---------- режим 2: общий Wi-Fi роутер ----------
-
     private fun createLan() {
+        if (!WifiPerms.granted(this)) {
+            pendingWifiAction = { createLan() }
+            wifiPermLauncher.launch(WifiPerms.required())
+            return
+        }
+
         hotspot?.stop()
         hotspot = null
 
-        val ip = Net.best()
-        if (ip == null) {
-            ipText.text = "Телефон не в Wi-Fi. Подключите его к сети роутера и нажмите «Общий Wi-Fi» ещё раз."
+        addLog("Все адреса телефона:\n${Net.dump()}")
+
+        val list = Net.candidatesForLan()
+        if (list.isEmpty()) {
+            ipText.text = "У телефона нет адреса в Wi-Fi. Подключите к роутеру и нажмите снова."
             qrImage.setImageDrawable(null)
             countText.text = "Подключено камер: 0"
             addLog("Нет Wi-Fi адреса")
@@ -160,44 +262,44 @@ class MasterActivity : AppCompatActivity() {
         }
 
         mode = "LAN"
-        currentIp = ip
+        candidateIps = list
         currentSsid = null
         currentPass = null
         token = randomToken()
 
-        addLog("Режим общего Wi-Fi, адрес $ip")
+        addLog("Режим общего Wi-Fi, адрес ${list.first()}")
         publishQr()
         startServer()
     }
 
-    // ---------- общее ----------
-
     private fun publishQr() {
-        val ip = currentIp ?: return
+        if (candidateIps.isEmpty()) return
+        val ips = candidateIps.take(4).joinToString(",")
+
         val payload = if (mode == "WIFI") {
-            "MCAM2|WIFI|${currentSsid}|${currentPass}|$ip|$port|$token"
+            "MCAM2|WIFI|${currentSsid}|${currentPass}|$ips|$port|$token"
         } else {
-            "MCAM2|LAN|$ip|$port|$token"
+            "MCAM2|LAN|$ips|$port|$token"
         }
 
         qrImage.setImageBitmap(Qr.bitmap(payload, 900))
 
         ipText.text = buildString {
             if (mode == "WIFI") {
-                append("Режим: своя сеть (интернет не нужен)\n\n")
-                append("Сеть: ${currentSsid}\n")
-                append("Пароль: ${currentPass}\n")
+                append("Режим: своя сеть\n\nСеть: ${currentSsid}\nПароль: ${currentPass}\n")
             } else {
                 append("Режим: общий Wi-Fi роутер\n\n")
             }
-            append("Адрес: $ip\n")
-            append("Порт: $port\n")
-            append("Код сеанса: $token")
+            append("Адрес: ${candidateIps.first()}\n")
+            if (candidateIps.size > 1) {
+                append("Ещё адреса: ${candidateIps.drop(1).joinToString(", ")}\n")
+            }
+            append("Порт: $port\nКод сеанса: $token")
         }
     }
 
     private fun newCode() {
-        if (currentIp == null) {
+        if (candidateIps.isEmpty()) {
             addLog("Сначала создайте сеть")
             return
         }
@@ -213,8 +315,33 @@ class MasterActivity : AppCompatActivity() {
             port = port,
             token = token,
             onPeersChanged = { peers -> runOnUiThread { renderPeers(peers) } },
-            onLog = { line -> runOnUiThread { addLog(line) } }
+            onLog = { line -> runOnUiThread { addLog(line) } },
+            onMessage = { peer, message -> runOnUiThread { onRemoteMessage(peer, message) } }
         ).also { it.start() }
+
+        Thread {
+            try {
+                Thread.sleep(300)
+            } catch (_: InterruptedException) {
+            }
+            val check = Ports.probe("127.0.0.1", port, 1500)
+            runOnUiThread { addLog("Самопроверка порта $port: $check") }
+        }.start()
+    }
+
+    private fun onRemoteMessage(peer: PeerInfo, message: JSONObject) {
+        when (message.optString("type")) {
+            "record_ack" ->
+                addLog("${peer.name}: принял команду записи (дубль ${message.optInt("take")})")
+
+            "record_done" ->
+                addLog("${peer.name}: файл ${message.optString("file")} (${message.optLong("kb")} КБ)")
+
+            "record_error" ->
+                addLog("${peer.name}: ошибка записи — ${message.optString("message")}")
+
+            else -> addLog("${peer.name}: ${message.optString("type")}")
+        }
     }
 
     private fun stopServer() {
@@ -228,7 +355,7 @@ class MasterActivity : AppCompatActivity() {
 
     private fun addLog(line: String) {
         logLines.add(line)
-        while (logLines.size > 8) logLines.removeAt(0)
+        while (logLines.size > 16) logLines.removeAt(0)
         logText.text = logLines.joinToString("\n")
     }
 
@@ -274,6 +401,8 @@ class MasterActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        main.removeCallbacksAndMessages(null)
+        recorder.release()
         stopServer()
         hotspot?.stop()
         hotspot = null

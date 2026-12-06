@@ -25,7 +25,8 @@ class MasterServer(
     private val port: Int,
     private val token: String,
     private val onPeersChanged: (List<PeerInfo>) -> Unit,
-    private val onLog: (String) -> Unit
+    private val onLog: (String) -> Unit,
+    private val onMessage: (PeerInfo, JSONObject) -> Unit = { _, _ -> }
 ) {
     private var serverSocket: ServerSocket? = null
 
@@ -62,6 +63,15 @@ class MasterServer(
         }
     }
 
+    /** Отправить команду всем подключённым камерам. Возвращает число камер. */
+    fun broadcast(json: JSONObject): Int {
+        var sent = 0
+        for (h in handlers) {
+            if (h.send(json)) sent++
+        }
+        return sent
+    }
+
     fun stop() {
         running = false
         try {
@@ -85,9 +95,24 @@ class MasterServer(
         private var closed = false
 
         private var peer: PeerInfo? = null
+        private var writer: Writer? = null
 
         fun start() {
             thread(name = "mcam-peer") { loop() }
+        }
+
+        fun send(json: JSONObject): Boolean {
+            val w = writer ?: return false
+            return try {
+                synchronized(this) {
+                    w.write(json.toString())
+                    w.write("\n")
+                    w.flush()
+                }
+                true
+            } catch (e: Exception) {
+                false
+            }
         }
 
         private fun loop() {
@@ -95,7 +120,8 @@ class MasterServer(
                 socket.soTimeout = 15000
 
                 val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
-                val writer = OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
+                val out = OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
+                writer = out
 
                 val helloLine = reader.readLine() ?: return
                 val hello = JSONObject(helloLine)
@@ -106,7 +132,7 @@ class MasterServer(
                 }
                 if (hello.optString("token") != token) {
                     onLog("Отклонён клиент: неверный код сеанса")
-                    write(writer, JSONObject().put("type", "error").put("reason", "bad_token"))
+                    send(JSONObject().put("type", "error").put("reason", "bad_token"))
                     return
                 }
 
@@ -119,13 +145,13 @@ class MasterServer(
                 notifyPeers()
                 onLog("Подключилась камера: ${info.name}")
 
-                write(writer, JSONObject().put("type", "welcome"))
+                send(JSONObject().put("type", "welcome"))
 
                 var bestOffset = 0.0
                 var bestRtt = Double.MAX_VALUE
                 repeat(9) {
-                    val sample = pingOnce(reader, writer) ?: return@repeat
-                    if (sample[1] < bestRtt) {
+                    val sample = pingOnce(reader)
+                    if (sample != null && sample[1] < bestRtt) {
                         bestRtt = sample[1]
                         bestOffset = sample[0]
                     }
@@ -139,7 +165,7 @@ class MasterServer(
 
                 while (running && !closed) {
                     Thread.sleep(2000)
-                    val sample = pingOnce(reader, writer) ?: break
+                    val sample = pingOnce(reader) ?: break
                     info.offsetMs = info.offsetMs * 0.7 + sample[0] * 0.3
                     info.rttMs = info.rttMs * 0.7 + sample[1] * 0.3
                     notifyPeers()
@@ -154,33 +180,33 @@ class MasterServer(
                     onLog("Камера отключилась: ${info.name}")
                 }
                 close()
+                handlers.remove(this)
             }
         }
 
         /** Возвращает [смещение часов, мс; задержка, мс] или null, если связь потеряна. */
-        private fun pingOnce(reader: BufferedReader, writer: Writer): DoubleArray? {
+        private fun pingOnce(reader: BufferedReader): DoubleArray? {
             val t1 = SystemClock.elapsedRealtimeNanos()
-            write(writer, JSONObject().put("type", "ping").put("t1", t1))
+            send(JSONObject().put("type", "ping").put("t1", t1))
 
-            val line = reader.readLine() ?: return null
-            val t4 = SystemClock.elapsedRealtimeNanos()
+            while (true) {
+                val line = reader.readLine() ?: return null
+                val message = JSONObject(line)
 
-            val pong = JSONObject(line)
-            if (pong.optString("type") != "pong") return null
+                if (message.optString("type") == "pong") {
+                    val t4 = SystemClock.elapsedRealtimeNanos()
+                    val t2 = message.optLong("t2", 0L)
+                    val t3 = message.optLong("t3", 0L)
 
-            val t2 = pong.optLong("t2", 0L)
-            val t3 = pong.optLong("t3", 0L)
+                    val offsetNs = ((t2 - t1) - (t4 - t3)) / 2.0
+                    val rttNs = ((t2 - t1) + (t4 - t3)).toDouble()
 
-            val offsetNs = ((t2 - t1) - (t4 - t3)) / 2.0
-            val rttNs = ((t2 - t1) + (t4 - t3)).toDouble()
+                    return doubleArrayOf(offsetNs / 1_000_000.0, rttNs / 1_000_000.0)
+                }
 
-            return doubleArrayOf(offsetNs / 1_000_000.0, rttNs / 1_000_000.0)
-        }
-
-        private fun write(writer: Writer, json: JSONObject) {
-            writer.write(json.toString())
-            writer.write("\n")
-            writer.flush()
+                val info = peer
+                if (info != null) onMessage(info, message)
+            }
         }
 
         fun close() {

@@ -8,16 +8,28 @@ import androidx.core.content.ContextCompat
 
 object WifiPerms {
 
-    /** Какие разрешения нужны для сети и поиска Wi-Fi на этой версии Android. */
-    fun required(): Array<String> =
+    /**
+     * Разрешения для подключения к сети и создания точки доступа.
+     * На Android 13+ одного «Устройства поблизости» некоторым прошивкам мало —
+     * просим ещё и «Местоположение», иначе система выбрасывает SecurityException.
+     */
+    fun required(): Array<String> {
+        val list = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33) {
-            arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            list.add(Manifest.permission.NEARBY_WIFI_DEVICES)
         }
+        list.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        return list.toTypedArray()
+    }
 
     fun granted(context: Context): Boolean =
         required().all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
+
+    /** Чего именно не хватает — для журнала. */
+    fun missing(context: Context): String =
+        required()
+            .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+            .joinToString(", ") { it.substringAfterLast('.') }
 }

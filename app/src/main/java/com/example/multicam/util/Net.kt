@@ -7,21 +7,19 @@ data class LocalAddress(val iface: String, val ip: String)
 
 object Net {
 
-    /** Все IPv4-адреса телефона в локальных сетях, кроме loopback и служебных. */
+    /** Префиксы интерфейсов мобильного интернета и служебных туннелей. */
+    private val MOBILE_PREFIXES = listOf(
+        "rmnet", "ccmni", "pdp", "clat", "v4-", "wwan", "seth", "radio",
+        "dummy", "tun", "ppp", "ip6", "sit", "gre", "p2p", "rndis", "usb"
+    )
+
+    /** Все IPv4-адреса телефона. */
     fun all(): List<LocalAddress> {
         val result = ArrayList<LocalAddress>()
         try {
             for (nif in NetworkInterface.getNetworkInterfaces()) {
                 if (!nif.isUp || nif.isLoopback) continue
                 val ifaceName = nif.name.orEmpty()
-
-                if (ifaceName.startsWith("rmnet") ||
-                    ifaceName.startsWith("tun") ||
-                    ifaceName.startsWith("ppp") ||
-                    ifaceName.startsWith("dummy")
-                ) {
-                    continue
-                }
 
                 for (address in nif.inetAddresses) {
                     if (address !is Inet4Address) continue
@@ -35,22 +33,48 @@ object Net {
         return result
     }
 
-    /** Адрес в Wi-Fi сети (обычный режим), либо null. */
-    fun best(): String? {
-        val list = all()
-        return list.firstOrNull { it.iface.startsWith("wlan0") }?.ip
-            ?: list.firstOrNull { it.iface.startsWith("wlan") }?.ip
-            ?: list.firstOrNull()?.ip
+    fun isMobile(name: String): Boolean = MOBILE_PREFIXES.any { name.startsWith(it) }
+
+    private fun isAp(name: String): Boolean =
+        name.startsWith("ap") ||
+            name.startsWith("softap") ||
+            name.startsWith("swlan") ||
+            name.startsWith("wlan1") ||
+            name.startsWith("wlan2")
+
+    private fun isWlan(name: String): Boolean = name.startsWith("wlan")
+
+    /**
+     * Адреса, по которым камеры могут искать мастера в созданной им сети.
+     * Сначала интерфейс точки доступа, потом остальные не-мобильные.
+     */
+    fun candidatesForAp(): List<String> {
+        val all = all()
+        val nonMobile = all.filter { !isMobile(it.iface) }
+
+        val ap = nonMobile.filter { isAp(it.iface) }.map { it.ip }
+        val rest = nonMobile.map { it.ip }
+        val result = (ap + rest).distinct()
+
+        return if (result.isNotEmpty()) result else all.map { it.ip }.distinct()
     }
 
-    /** Адрес телефона в созданной им самим сети (точка доступа). */
-    fun hotspotIp(): String? {
+    /** Адреса, по которым камеры могут искать мастера в обычной Wi-Fi сети. */
+    fun candidatesForLan(): List<String> {
+        val all = all()
+        val nonMobile = all.filter { !isMobile(it.iface) }
+
+        val wlan = nonMobile.filter { isWlan(it.iface) }.map { it.ip }
+        val rest = nonMobile.map { it.ip }
+        return (wlan + rest).distinct()
+    }
+
+    fun hasWlan(): Boolean = all().any { isWlan(it.iface) && !isMobile(it.iface) }
+
+    /** Текст для журнала: все интерфейсы и их адреса. */
+    fun dump(): String {
         val list = all()
-        return list.firstOrNull {
-            it.iface.startsWith("ap") ||
-                it.iface.startsWith("softap") ||
-                it.iface.startsWith("swlan") ||
-                it.iface == "wlan1"
-        }?.ip ?: list.firstOrNull { it.ip.startsWith("192.168.43.") }?.ip
+        if (list.isEmpty()) return "  (нет ни одного адреса)"
+        return list.joinToString("\n") { "  ${it.iface}: ${it.ip}" }
     }
 }

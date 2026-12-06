@@ -9,13 +9,14 @@
         android:layout_height="match_parent" />
 
     <TextView
+        android:id="@+id/hintText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="#99000000"
         android:gravity="center"
         android:padding="16dp"
-        android:text="Наведите на QR-код на экране мастера"
+        android:text="Наведите на QR-код на экране мастера и держите неподвижно"
         android:textColor="#FFFFFF"
         android:textSize="16sp" />
 </FrameLayout>

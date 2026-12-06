@@ -21,6 +21,14 @@
         android:text="Одна запись, несколько камер"
         android:textSize="15sp" />
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:text="@string/app_version"
+        android:textSize="12sp" />
+
     <Button
         android:id="@+id/btnMaster"
         android:layout_width="match_parent"

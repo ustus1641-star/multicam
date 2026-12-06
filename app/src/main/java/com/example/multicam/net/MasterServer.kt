@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.Writer
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -23,7 +24,8 @@ class PeerInfo(val id: String, var name: String) {
 class MasterServer(
     private val port: Int,
     private val token: String,
-    private val onPeersChanged: (List<PeerInfo>) -> Unit
+    private val onPeersChanged: (List<PeerInfo>) -> Unit,
+    private val onLog: (String) -> Unit
 ) {
     private var serverSocket: ServerSocket? = null
 
@@ -37,18 +39,25 @@ class MasterServer(
         running = true
         thread(name = "mcam-accept") {
             try {
-                val socket = ServerSocket(port)
+                val socket = ServerSocket()
                 socket.reuseAddress = true
+                socket.bind(InetSocketAddress(port))
                 serverSocket = socket
+                onLog("Сервер запущен на порту $port. Жду камеры…")
                 Log.i(TAG, "listening on $port")
+
                 while (running) {
                     val client = socket.accept()
+                    onLog("Входящее подключение от ${client.inetAddress.hostAddress}")
                     val handler = ClientHandler(client)
                     handlers.add(handler)
                     handler.start()
                 }
             } catch (e: Exception) {
-                if (running) Log.e(TAG, "accept failed", e)
+                if (running) {
+                    onLog("Не удалось открыть порт $port: ${e.javaClass.simpleName}")
+                    Log.e(TAG, "accept failed", e)
+                }
             }
         }
     }
@@ -83,7 +92,7 @@ class MasterServer(
 
         private fun loop() {
             try {
-                socket.soTimeout = 8000
+                socket.soTimeout = 15000
 
                 val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
                 val writer = OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
@@ -91,7 +100,12 @@ class MasterServer(
                 val helloLine = reader.readLine() ?: return
                 val hello = JSONObject(helloLine)
 
-                if (hello.optString("type") != "hello" || hello.optString("token") != token) {
+                if (hello.optString("type") != "hello") {
+                    onLog("Клиент отправил неверные данные — отключаю")
+                    return
+                }
+                if (hello.optString("token") != token) {
+                    onLog("Отклонён клиент: неверный код сеанса")
                     write(writer, JSONObject().put("type", "error").put("reason", "bad_token"))
                     return
                 }
@@ -103,6 +117,7 @@ class MasterServer(
                 peer = info
                 peers.add(info)
                 notifyPeers()
+                onLog("Подключилась камера: ${info.name}")
 
                 write(writer, JSONObject().put("type", "welcome"))
 
@@ -122,8 +137,6 @@ class MasterServer(
                     notifyPeers()
                 }
 
-                socket.soTimeout = 15000
-
                 while (running && !closed) {
                     Thread.sleep(2000)
                     val sample = pingOnce(reader, writer) ?: break
@@ -138,6 +151,7 @@ class MasterServer(
                 if (info != null) {
                     peers.remove(info)
                     notifyPeers()
+                    onLog("Камера отключилась: ${info.name}")
                 }
                 close()
             }

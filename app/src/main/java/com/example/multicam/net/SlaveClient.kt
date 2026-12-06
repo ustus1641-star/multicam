@@ -13,6 +13,10 @@ import java.util.UUID
 import kotlin.concurrent.thread
 
 class SlaveClient(
+    private val ip: String,
+    private val port: Int,
+    private val token: String,
+    private val name: String,
     private val onState: (State, String) -> Unit,
     private val onSyncTick: (Int) -> Unit
 ) {
@@ -23,77 +27,148 @@ class SlaveClient(
     @Volatile
     private var running = false
 
-    fun connect(ip: String, port: Int, token: String, name: String) {
-        disconnect()
+    @Volatile
+    private var lastSessionConnected = false
+
+    private val id: String = UUID.randomUUID().toString().substring(0, 8)
+
+    fun start() {
+        stop()
         running = true
-        onState(State.CONNECTING, "Подключаюсь к $ip:$port …")
+        thread(name = "mcam-slave") { runLoop() }
+    }
 
-        thread(name = "mcam-slave") {
-            try {
-                val client = Socket()
-                client.connect(InetSocketAddress(ip, port), 5000)
-                client.soTimeout = 25000
-                socket = client
+    fun stop() {
+        running = false
+        closeSocket()
+    }
 
-                val writer = OutputStreamWriter(client.getOutputStream(), Charsets.UTF_8)
-                val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
+    private fun runLoop() {
+        var attempt = 0
+        while (running) {
+            attempt++
+            onState(State.CONNECTING, "Попытка $attempt из $MAX_ATTEMPTS · мастер $ip:$port")
 
-                write(
-                    writer,
-                    JSONObject()
-                        .put("type", "hello")
-                        .put("id", UUID.randomUUID().toString().substring(0, 8))
-                        .put("name", name)
-                        .put("token", token)
+            lastSessionConnected = false
+            tryOnce()
+
+            if (!running) return
+
+            if (lastSessionConnected) {
+                attempt = 0
+                onState(State.CONNECTING, "Связь потеряна. Переподключаюсь через 2 сек…")
+            } else if (attempt >= MAX_ATTEMPTS) {
+                onState(
+                    State.ERROR,
+                    "Не удалось подключиться за $MAX_ATTEMPTS попыток.\n" +
+                        "Проверьте: телефоны в одной Wi-Fi сети, мобильный интернет и VPN выключены, " +
+                        "на роутере не включена изоляция клиентов. Можно ввести адрес и код вручную ниже."
                 )
+                return
+            } else {
+                onState(State.CONNECTING, "Не отвечает. Повтор через 2 сек… (попытка $attempt)")
+            }
 
-                val firstLine = reader.readLine()
-                    ?: throw IllegalStateException("мастер закрыл соединение")
-                val first = JSONObject(firstLine)
+            sleepQuietly(2000)
+            if (!running) return
+            if (!lastSessionConnected && attempt >= MAX_ATTEMPTS) return
+        }
+    }
 
-                if (first.optString("type") == "error") {
-                    onState(State.ERROR, "Неверный код сеанса. Обновите QR на мастере.")
-                    return@thread
-                }
+    private fun tryOnce() {
+        var sock: Socket? = null
+        try {
+            val s = Socket()
+            s.connect(InetSocketAddress(ip, port), 4000)
+            s.soTimeout = 15000
+            sock = s
+            socket = s
 
-                onState(State.CONNECTED, "Связь установлена")
+            val writer = OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8)
+            val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
 
-                var ticks = 0
-                while (running) {
-                    val line = reader.readLine() ?: break
-                    val message = JSONObject(line)
+            write(
+                writer,
+                JSONObject()
+                    .put("type", "hello")
+                    .put("id", id)
+                    .put("name", name)
+                    .put("token", token)
+            )
 
-                    if (message.optString("type") == "ping") {
-                        val t1 = message.optLong("t1", 0L)
-                        val t2 = SystemClock.elapsedRealtimeNanos()
-                        val pong = JSONObject()
+            val firstLine = reader.readLine() ?: return
+            val first = JSONObject(firstLine)
+
+            if (first.optString("type") == "error") {
+                running = false
+                onState(
+                    State.ERROR,
+                    "Мастер отклонил подключение: неверный код сеанса.\n" +
+                        "Обновите QR на мастере и отсканируйте заново."
+                )
+                return
+            }
+
+            lastSessionConnected = true
+            onState(State.CONNECTED, "Подключено к мастеру $ip:$port")
+            Log.i("SlaveClient", "connected to $ip:$port")
+
+            var ticks = 0
+            while (running) {
+                val line = reader.readLine() ?: break
+                val message = JSONObject(line)
+
+                if (message.optString("type") == "ping") {
+                    val t1 = message.optLong("t1", 0L)
+                    val t2 = SystemClock.elapsedRealtimeNanos()
+                    write(
+                        writer,
+                        JSONObject()
                             .put("type", "pong")
                             .put("t1", t1)
                             .put("t2", t2)
                             .put("t3", SystemClock.elapsedRealtimeNanos())
-                        write(writer, pong)
-
-                        ticks++
-                        onSyncTick(ticks)
-                    }
+                    )
+                    ticks++
+                    onSyncTick(ticks)
                 }
-
-                onState(State.DISCONNECTED, "Мастер закрыл связь")
-            } catch (e: Exception) {
-                Log.i("SlaveClient", "error: ${e.message}")
-                if (running) onState(State.ERROR, "Нет связи: ${e.message}")
-            } finally {
-                try {
-                    socket?.close()
-                } catch (_: Exception) {
-                }
-                socket = null
             }
+
+            if (running) onState(State.CONNECTING, "Мастер закрыл соединение")
+        } catch (e: Exception) {
+            Log.i("SlaveClient", "error: ${e.message}")
+            if (running && !lastSessionConnected) {
+                onState(State.CONNECTING, "Ошибка: ${describe(e)}")
+            }
+        } finally {
+            try {
+                sock?.close()
+            } catch (_: Exception) {
+            }
+            if (socket === sock) socket = null
         }
     }
 
-    fun disconnect() {
-        running = false
+    private fun describe(e: Exception): String {
+        val text = e.message.orEmpty()
+        return when {
+            e is java.net.SocketTimeoutException -> "нет ответа (таймаут)"
+            e is java.net.ConnectException -> "мастер не принимает (отказ)"
+            e is java.net.NoRouteToHostException -> "адрес недоступен"
+            e is java.net.UnknownHostException -> "неверный адрес"
+            text.isEmpty() -> e.javaClass.simpleName
+            else -> text
+        }
+    }
+
+    private fun sleepQuietly(ms: Long) {
+        try {
+            Thread.sleep(ms)
+        } catch (_: InterruptedException) {
+        }
+    }
+
+    private fun closeSocket() {
         try {
             socket?.close()
         } catch (_: Exception) {
@@ -105,5 +180,9 @@ class SlaveClient(
         writer.write(json.toString())
         writer.write("\n")
         writer.flush()
+    }
+
+    companion object {
+        private const val MAX_ATTEMPTS = 10
     }
 }

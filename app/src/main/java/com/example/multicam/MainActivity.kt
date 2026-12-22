@@ -1,6 +1,7 @@
 package com.example.multicam
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import androidx.appcompat.app.AppCompatActivity
@@ -15,8 +16,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, MasterActivity::class.java))
         }
 
-        findViewById<Button>(R.id.btnSlave).setOnClickListener {
-            startActivity(Intent(this, SlaveActivity::class.java))
+        findViewById<Button>(R.id.btnCam).setOnClickListener {
+            startActivity(Intent(this, CameraActivity::class.java))
         }
+    }
+
+    companion object {
+        fun deviceName(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
     }
 }

@@ -13,89 +13,53 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Мастер-телефон"
+            android:text="Мастер"
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <androidx.camera.view.PreviewView
-            android:id="@+id/previewView"
-            android:layout_width="match_parent"
-            android:layout_height="200dp"
-            android:layout_marginTop="10dp" />
-
         <TextView
-            android:id="@+id/recStatus"
+            android:id="@+id/codeText"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Камера не запущена"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/btnRecord"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="● НАЧАТЬ ЗАПИСЬ на всех телефонах" />
-
-        <Button
-            android:id="@+id/btnStopRecord"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="■ ОСТАНОВИТЬ запись" />
-
-        <Button
-            android:id="@+id/btnHotspot"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Создать свою сеть" />
-
-        <Button
-            android:id="@+id/btnLan"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Общий Wi-Fi роутер" />
-
-        <Button
-            android:id="@+id/btnRefresh"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Новый код сеанса" />
-
-        <ImageView
-            android:id="@+id/qrImage"
-            android:layout_width="240dp"
-            android:layout_height="240dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="10dp"
-            android:contentDescription="QR-код сеанса" />
-
-        <TextView
-            android:id="@+id/ipText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/countText"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Подключено камер: 0"
-            android:textSize="17sp"
+            android:gravity="center"
+            android:letterSpacing="0.15"
+            android:text="——————"
+            android:textSize="56sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/codeHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Интервал — через сколько секунд камера снова выходит в кадр." />
+            android:gravity="center"
+            android:text="Код сеанса — его вводят камеры"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnNew"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Создать сеанс" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:text="Нажмите «Создать сеанс»"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/countText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="В сеансе: 0"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:id="@+id/peersBox"

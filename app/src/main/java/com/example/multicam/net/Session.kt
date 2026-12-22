@@ -15,7 +15,7 @@ data class Peer(
 
 /**
  * Сеанс связи через сервер. Раз в 1.5 секунды спрашивает у сервера список
- * участников и заодно измеряет, насколько часы телефона расходятся с сервером.
+ * участников, команды мастера и заодно измеряет расхождение часов.
  */
 class Session(
     val code: String,
@@ -38,9 +38,13 @@ class Session(
     var rttMs: Double = 0.0
         private set
 
+    /** Приходит, когда мастер отдал новую команду (старт или стоп записи). */
+    var onCommand: ((JSONObject) -> Unit)? = null
+
     private var bestOffset = 0.0
     private var bestRtt = Double.MAX_VALUE
-    private var tick = 0
+    private var lastCid = ""
+    private var firstPoll = true
 
     fun start() {
         if (running) return
@@ -62,6 +66,9 @@ class Session(
             }
         }
     }
+
+    /** Текущее время сервера по нашим замерам, в миллисекундах. */
+    fun serverNowMs(): Long = System.currentTimeMillis() + bestOffset.toLong()
 
     private fun loop() {
         while (running) {
@@ -85,7 +92,6 @@ class Session(
                 val rtt = (t4 - t1).toDouble()
                 val offset = t2 - (t1 + t4) / 2.0
 
-                // Берём замер с наименьшей задержкой — он самый точный.
                 if (rtt < bestRtt) {
                     bestRtt = rtt
                     bestOffset = offset
@@ -93,12 +99,26 @@ class Session(
                     offsetMs = offset
                 }
 
-                tick++
                 val peers = parsePeers(json)
+                firstPoll = false
+
+                val cmd = json.optJSONObject("cmd")
+                var fresh: JSONObject? = null
+                if (cmd != null) {
+                    val cid = cmd.optString("cid", "")
+                    if (cid.isNotEmpty() && cid != lastCid) {
+                        lastCid = cid
+                        // Первый опрос — просто запоминаем, что уже было: старую команду не выполняем.
+                        if (!firstPoll) fresh = cmd
+                    }
+                }
+
+                val commandToSend = fresh
 
                 main.post {
                     onStatus(true, "На связи")
                     onPeers(peers, bestOffset, bestRtt)
+                    if (commandToSend != null) onCommand?.invoke(commandToSend)
                 }
             } catch (e: Exception) {
                 val message = e.message ?: e.javaClass.simpleName

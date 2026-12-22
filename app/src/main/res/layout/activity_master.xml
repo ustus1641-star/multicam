@@ -17,37 +17,64 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <androidx.camera.view.PreviewView
+            android:id="@+id/previewView"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:layout_marginTop="10dp" />
+
+        <TextView
+            android:id="@+id/recStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Камера не запущена"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnRecord"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="● НАЧАТЬ ЗАПИСЬ на всех телефонах" />
+
+        <Button
+            android:id="@+id/btnStopRecord"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="■ ОСТАНОВИТЬ запись" />
+
+        <Button
+            android:id="@+id/btnAudio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Звук: со всех телефонов" />
+
         <TextView
             android:id="@+id/codeText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:gravity="center"
             android:letterSpacing="0.15"
             android:text="——————"
-            android:textSize="56sp"
+            android:textSize="46sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/codeHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="Код сеанса — его вводят камеры"
-            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnNew"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="8dp"
             android:text="Создать сеанс" />
 
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="Нажмите «Создать сеанс»"
             android:textSize="16sp" />
@@ -56,7 +83,7 @@
             android:id="@+id/countText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:text="В сеансе: 0"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -69,18 +96,10 @@
             android:orientation="vertical" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Журнал"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/logText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="14dp"
             android:fontFamily="monospace"
             android:textSize="11sp" />
     </LinearLayout>

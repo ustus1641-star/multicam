@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- палитра с иконки -->
+    <color name="ic_launcher_background">#F24692</color>
+    <color name="bg_deep">#351D49</color>
+    <color name="bg_deep2">#241132</color>
+    <color name="orange">#FC7754</color>
+    <color name="pink">#F24692</color>
+    <color name="magenta">#BC3DCA</color>
+    <color name="gold">#F8C070</color>
+    <color name="cream">#F9E4C7</color>
+    <color name="muted">#C9A9C0</color>
+    <color name="rec_red">#FF5A4E</color>
+    <color name="pause_yellow">#FFC24A</color>
+</resources>

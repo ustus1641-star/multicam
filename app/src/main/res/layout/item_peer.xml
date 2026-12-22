@@ -3,20 +3,22 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="6dp"
+    android:background="@drawable/bg_card"
     android:orientation="vertical"
-    android:padding="8dp"
-    android:background="#14000000">
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/peerName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
+        android:textColor="@color/cream"
+        android:textSize="15sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/peerInfo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="@color/muted"
         android:textSize="12sp" />
 </LinearLayout>

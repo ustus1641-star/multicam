@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Environment
+import android.view.Surface
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -24,7 +26,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Камера и запись видео. Звук включается по параметру audio.
+ * Камера и запись видео. Умеет:
+ *  - включать/выключать звук при записи;
+ *  - менять ориентацию (вертикально / горизонтально);
+ *  - менять зум (1×, 3×, 6×, портрет).
  * Файлы пишутся в Android/data/com.example.multicam/files/Movies/MultiCam
  */
 class VideoRec(
@@ -36,6 +41,9 @@ class VideoRec(
     private var recorder: Recorder? = null
     private var recording: Recording? = null
     private var currentFile: File? = null
+    private var camera: Camera? = null
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var preview: Preview? = null
 
     private val main = ContextCompat.getMainExecutor(context)
 
@@ -53,9 +61,10 @@ class VideoRec(
                 val p = future.get()
                 provider = p
 
-                val preview = Preview.Builder().build().also {
+                val pv = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
+                preview = pv
 
                 val r = Recorder.Builder()
                     .setQualitySelector(
@@ -67,12 +76,15 @@ class VideoRec(
                     .build()
                 recorder = r
 
+                val vc = VideoCapture.withOutput(r)
+                videoCapture = vc
+
                 p.unbindAll()
-                p.bindToLifecycle(
+                camera = p.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    VideoCapture.withOutput(r)
+                    pv,
+                    vc
                 )
 
                 onReady(true, null)
@@ -81,6 +93,36 @@ class VideoRec(
             }
         }, main)
     }
+
+    // ---------- зум и ориентация ----------
+
+    fun maxZoom(): Float = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+
+    fun zoomRatio(): Float = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
+
+    /** Установить зум. Значение автоматически ограничивается максимумом камеры. */
+    fun setZoom(ratio: Float) {
+        val max = maxZoom()
+        val target = ratio.coerceIn(1f, max)
+        try {
+            camera?.cameraControl?.setZoomRatio(target)
+        } catch (e: Exception) {
+            onError?.invoke("Зум не применился: ${e.message}")
+        }
+    }
+
+    /** true — горизонтально (пейзаж), false — вертикально (портрет). */
+    fun setLandscape(landscape: Boolean) {
+        val rotation = if (landscape) Surface.ROTATION_90 else Surface.ROTATION_0
+        try {
+            videoCapture?.targetRotation = rotation
+            preview?.targetRotation = rotation
+        } catch (e: Exception) {
+            onError?.invoke("Поворот не применился: ${e.message}")
+        }
+    }
+
+    // ---------- запись ----------
 
     private fun outputDir(): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
@@ -116,6 +158,26 @@ class VideoRec(
             onError?.invoke("Не удалось начать запись: ${e.javaClass.simpleName}: ${e.message}")
             currentFile = null
             null
+        }
+    }
+
+    /** Пауза записи (файл продолжается, тайм-код не рвётся). */
+    fun pause() {
+        try {
+            recording?.pause()
+            onInfo?.invoke("Пауза")
+        } catch (e: Exception) {
+            onError?.invoke("Пауза не сработала: ${e.message}")
+        }
+    }
+
+    /** Продолжить после паузы. */
+    fun resume() {
+        try {
+            recording?.resume()
+            onInfo?.invoke("Запись продолжена")
+        } catch (e: Exception) {
+            onError?.invoke("Продолжить не удалось: ${e.message}")
         }
     }
 
@@ -162,5 +224,6 @@ class VideoRec(
         }
         provider = null
         recorder = null
+        camera = null
     }
 }

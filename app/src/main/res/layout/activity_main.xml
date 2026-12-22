@@ -2,44 +2,66 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/bg_deep"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="24dp">
 
+    <ImageView
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_marginBottom="14dp"
+        android:contentDescription="Маша"
+        android:scaleType="centerCrop"
+        android:src="@mipmap/ic_launcher" />
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="MultiCam"
+        android:text="Маша-Блогер"
+        android:textColor="@color/cream"
         android:textSize="30sp"
         android:textStyle="bold" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center"
-        android:text="Одна запись, несколько камер"
+        android:text="Одна сцена — несколько камер"
+        android:textColor="@color/muted"
         android:textSize="15sp" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center"
-        android:text="@string/app_version"
-        android:textSize="12sp" />
 
     <Button
         android:id="@+id/btnMaster"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="40dp"
-        android:text="Я МАСТЕР (создаю сеанс)" />
+        android:layout_marginTop="44dp"
+        android:background="@drawable/bg_btn_grad"
+        android:padding="18dp"
+        android:text="Я МАСТЕР"
+        android:textColor="#2B0F22"
+        android:textSize="18sp"
+        android:textStyle="bold" />
 
     <Button
         android:id="@+id/btnCam"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="Я КАМЕРА (ввожу код)" />
+        android:background="@drawable/bg_card"
+        android:padding="18dp"
+        android:text="Я КАМЕРА"
+        android:textColor="@color/cream"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="30dp"
+        android:gravity="center"
+        android:text="@string/app_version"
+        android:textColor="#88C9A9C0"
+        android:textSize="12sp" />
 </LinearLayout>

@@ -14,21 +14,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Камера"
+            android:textColor="@color/cream"
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <androidx.camera.view.PreviewView
-            android:id="@+id/previewView"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:layout_marginTop="10dp" />
-
         <TextView
-            android:id="@+id/recStatus"
+            android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Камера не запущена"
+            android:text="Введите код, который показывает мастер"
+            android:textColor="@color/muted"
             android:textSize="14sp" />
 
         <EditText
@@ -36,51 +32,82 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
             android:gravity="center"
             android:hint="Код из 6 цифр"
             android:inputType="number"
             android:letterSpacing="0.2"
             android:maxLength="6"
+            android:padding="14dp"
+            android:textColor="@color/cream"
+            android:textColorHint="#66C9A9C0"
             android:textSize="34sp" />
 
         <Button
             android:id="@+id/btnJoin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Подключиться" />
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_grad"
+            android:padding="16dp"
+            android:text="ПОДКЛЮЧИТЬСЯ"
+            android:textColor="#2B0F22"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
-            android:id="@+id/btnLeave"
+            android:id="@+id/btnOpenShoot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Выйти из сеанса" />
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:text="Введите код, который показывает мастер"
-            android:textSize="16sp" />
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card"
+            android:text="●  ОТКРЫТЬ ЭКРАН СЪЁМКИ"
+            android:textColor="@color/cream"
+            android:enabled="false" />
 
         <TextView
             android:id="@+id/countText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="16dp"
             android:text="В сеансе: 0"
-            android:textSize="18sp"
+            android:textColor="@color/cream"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:id="@+id/peersBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="ОРИЕНТАЦИЯ (НА ВСЮ СЪЁМКУ)"
+            android:textColor="@color/muted"
+            android:textSize="11sp"
+            android:letterSpacing="0.08" />
+
+        <Button
+            android:id="@+id/btnOrient"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_card"
+            android:text="Ориентация: вертикально"
+            android:textColor="@color/cream" />
+
+        <Button
+            android:id="@+id/btnLeave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card"
+            android:text="Выйти из сеанса"
+            android:textColor="@color/cream" />
 
         <TextView
             android:id="@+id/logText"
@@ -88,6 +115,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:fontFamily="monospace"
+            android:textColor="@color/muted"
             android:textSize="11sp" />
     </LinearLayout>
 </ScrollView>

@@ -357,6 +357,26 @@ class SetupActivity : AppCompatActivity() {
             statusText.text = "Сеанс ещё не создан"
             return
         }
+        // команда всем телефонам: открыть экран съёмки
+        val myId = DeviceId.get(this)
+        thread {
+            try {
+                Api.get(
+                    mapOf(
+                        "action" to "command",
+                        "code" to code,
+                        "id" to myId,
+                        "type" to "open_shoot",
+                        "startAt" to "0",
+                        "take" to "0",
+                        "audio" to "all"
+                    ),
+                    timeoutMs = 15000
+                )
+            } catch (_: Exception) {
+            }
+        }
+
         session?.stop()
         session = null
 

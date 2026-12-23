@@ -134,6 +134,11 @@ class CameraActivity : AppCompatActivity() {
                 addLog((if (ok) "ok  " else "нет ") + message)
             }
         )
+        s.onCommand = { cmd ->
+            if (cmd.optString("type") == "open_shoot") {
+                runOnUiThread { openShootFromMaster() }
+            }
+        }
         session = s
         s.start()
 
@@ -149,6 +154,23 @@ class CameraActivity : AppCompatActivity() {
         setupBox.visibility = View.GONE
         statusText.text = "Вы вышли из сеанса"
         addLog("Выход")
+    }
+
+    /** Мастер нажал «Открыть экран съёмки» — переходим сами. */
+    private fun openShootFromMaster() {
+        if (connectedCode.isEmpty()) return
+        session?.stop()
+        session = null
+
+        startActivity(
+            ShootActivity.intent(
+                this,
+                code = connectedCode,
+                role = "cam",
+                landscape = landscape,
+                zoom = zoomRatio
+            )
+        )
     }
 
     private fun openShoot() {

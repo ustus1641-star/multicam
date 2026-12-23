@@ -31,6 +31,8 @@ class ShootActivity : AppCompatActivity() {
         const val EXTRA_LANDSCAPE = "landscape"
         const val EXTRA_ZOOM = "zoom"
         const val EXTRA_VIEWS = "views"
+        const val EXTRA_SCENE = "scene"
+        const val EXTRA_NAME = "name"
 
         fun intent(
             context: Context,
@@ -39,9 +41,13 @@ class ShootActivity : AppCompatActivity() {
             audioMode: String = "all",
             landscape: Boolean = false,
             zoom: Float = 1f,
-            views: String = "[]"
+            views: String = "[]",
+            startScene: Int = 1,
+            clipName: String = ""
         ): Intent = Intent(context, ShootActivity::class.java).apply {
             putExtra(EXTRA_VIEWS, views)
+            putExtra(EXTRA_SCENE, startScene)
+            putExtra(EXTRA_NAME, clipName)
             putExtra(EXTRA_CODE, code)
             putExtra(EXTRA_ROLE, role)
             putExtra(EXTRA_AUDIO, audioMode)
@@ -75,9 +81,7 @@ class ShootActivity : AppCompatActivity() {
     private var cameraReady = false
     private var take = 0
     private var viewsJson = "[]"
-    private var peersCount = 1
-    private var uploading = false
-    private var resultPath: String? = null
+    private var clipName = ""
 
     // состояние записи
     private var state = 0 // 0 — не пишем, 1 — пишем, 2 — пауза
@@ -102,6 +106,8 @@ class ShootActivity : AppCompatActivity() {
         landscape = intent.getBooleanExtra(EXTRA_LANDSCAPE, false)
         zoomStart = intent.getFloatExtra(EXTRA_ZOOM, 1f)
         viewsJson = intent.getStringExtra(EXTRA_VIEWS) ?: "[]"
+        clipName = intent.getStringExtra(EXTRA_NAME) ?: ""
+        take = (intent.getIntExtra(EXTRA_SCENE, 1) - 1).coerceAtLeast(0)
 
         btnMain = findViewById(R.id.btnMain)
         btnStop = findViewById(R.id.btnStop)
@@ -121,6 +127,17 @@ class ShootActivity : AppCompatActivity() {
 
         btnMain.setOnClickListener { onMainButton() }
         btnStop.setOnClickListener { stopEverything() }
+
+        if (role == "cam") {
+            // у камеры кнопок нет — всем управляет мастер
+            btnMain.visibility = View.INVISIBLE
+            mainLabel.visibility = View.INVISIBLE
+            ctlStop.visibility = View.INVISIBLE
+            zoomLayer.visibility = View.GONE
+            findViewById<View>(R.id.previewView).setOnClickListener { }
+            hint.visibility = View.VISIBLE
+            hint.text = "Записью управляет мастер"
+        }
 
         findViewById<View>(R.id.previewView).setOnClickListener { showZoom() }
         findViewById<TextView>(R.id.zoom1).setOnClickListener { pickZoom(1f, it as TextView) }
@@ -161,7 +178,7 @@ class ShootActivity : AppCompatActivity() {
             role = role,
             name = MainActivity.deviceName(),
             id = DeviceId.get(this),
-            onPeers = { peers, _, _ -> peersCount = peers.size.coerceAtLeast(1) },
+            onPeers = { _, _, _ -> },
             onStatus = { ok, message -> if (!ok) runOnUiThread { hint.text = "Нет связи: $message" } }
         )
         s.onCommand = { cmd -> if (role == "cam") onCommand(cmd) }
@@ -190,6 +207,7 @@ class ShootActivity : AppCompatActivity() {
     // ---------- кнопки ----------
 
     private fun onMainButton() {
+        if (role == "cam") return
         when (state) {
             0 -> startShooting()
             1 -> pauseShooting()
@@ -275,11 +293,12 @@ class ShootActivity : AppCompatActivity() {
         mainLabel.text = "СТАРТ"
         recTime.text = "00:00"
 
-        // после СТОП слева — «СМОТРЕТЬ» (если ролик готов) или «СТОП» скрыт
-        if (resultPath != null) {
-            ctlStop.visibility = View.VISIBLE
-            stopLabel.text = "СМОТРЕТЬ"
-            btnStop.setOnClickListener { openResult() }
+        if (role == "cam") {
+            ctlStop.visibility = View.INVISIBLE
+            btnMain.visibility = View.INVISIBLE
+            mainLabel.visibility = View.INVISIBLE
+            hint.visibility = View.VISIBLE
+            hint.text = "Мастер решает: продолжить или посмотреть"
         } else {
             ctlStop.visibility = View.INVISIBLE
             stopLabel.text = "СТОП"
@@ -287,77 +306,47 @@ class ShootActivity : AppCompatActivity() {
         }
     }
 
-    private fun openResult() {
-        val path = resultPath ?: return
-        startActivity(ResultActivity.intent(this, path, code, take))
-    }
 
-
-    // ---------- загрузка клипа и сборка ролика ----------
+    // ---------- после СТОП ----------
 
     private fun onClipReady(file: java.io.File) {
-        if (uploading) return
-        uploading = true
-        val myId = DeviceId.get(this)
-        val takeNo = take
-
-        hint.visibility = View.VISIBLE
-        hint.text = "Отправляю клип на сервер…"
-
-        thread(name = "mcam-upload") {
-            try {
-                Uploader.upload(file, code, myId, takeNo) { percent ->
-                    runOnUiThread { hint.text = "Отправляю клип… $percent%" }
-                }
-
-                if (role != "master") {
+        if (role == "cam") {
+            // камера сама загружает свой клип
+            thread(name = "mcam-upload") {
+                try {
+                    Uploader.upload(file, code, DeviceId.get(this), take) { percent ->
+                        runOnUiThread {
+                            hint.visibility = View.VISIBLE
+                            hint.text = "Отправляю… $percent%"
+                        }
+                    }
                     runOnUiThread {
                         hint.visibility = View.VISIBLE
-                        hint.text = "Клип отправлен"
+                        hint.text = "Клип отправлен · ждём мастера"
                     }
-                    uploading = false
-                    return@thread
-                }
-
-                // мастер ждёт, пока остальные телефоны загрузят свои клипы
-                var waited = 0
-                while (waited < 90 * 1000) {
-                    val got = try {
-                        Uploader.countUploaded(code, takeNo)
-                    } catch (e: Exception) {
-                        -1
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        hint.visibility = View.VISIBLE
+                        hint.text = "Ошибка отправки: ${e.message}"
                     }
-                    if (got >= peersCount) break
-                    Thread.sleep(2000)
-                    waited += 2000
-                    runOnUiThread { hint.text = "Жду остальные телефоны… $got из $peersCount" }
-                }
-
-                runOnUiThread { hint.text = "Собираю ролик…" }
-                val res = Uploader.assemble(code, takeNo, viewsJson)
-                val url = res.optString("url", "")
-                if (url.isEmpty()) throw Exception("сервер не вернул ссылку на ролик")
-
-                val dir = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "MultiCam")
-                if (!dir.exists()) dir.mkdirs()
-                val out = java.io.File(dir, "Ролик_$takeNo.mp4")
-                Uploader.downloadFinal(url, out)
-
-                resultPath = out.absolutePath
-                runOnUiThread {
-                    uploading = false
-                    hint.visibility = View.VISIBLE
-                    hint.text = "Ролик готов"
-                    startActivity(ResultActivity.intent(this, out.absolutePath, code, takeNo))
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    uploading = false
-                    hint.visibility = View.VISIBLE
-                    hint.text = "Ошибка: ${e.message}"
                 }
             }
+            return
         }
+
+        // мастер: сначала выбор «продолжить или посмотреть»
+        startActivity(
+            ChoiceActivity.intent(
+                this,
+                path = file.absolutePath,
+                code = code,
+                take = take,
+                views = viewsJson,
+                name = clipName,
+                landscape = landscape,
+                zoom = zoomStart
+            )
+        )
     }
 
     // ---------- команды мастера (для камеры) ----------

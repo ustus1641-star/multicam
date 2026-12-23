@@ -82,17 +82,24 @@ object Uploader {
         return arr.length()
     }
 
-    /** Собрать ролик на сервере. views — JSON-массив [{at, dur, cam}]. */
-    fun assemble(code: String, take: Int, viewsJson: String): JSONObject {
+    /** Собрать ролик из всех сцен. views — JSON-массив [{at, dur, cam}]. */
+    fun assemble(code: String, takes: List<Int>, viewsJson: String): JSONObject {
         return Api.get(
             mapOf(
                 "action" to "assemble",
                 "code" to code,
-                "take" to take.toString(),
+                "takes" to takes.joinToString(","),
                 "views" to viewsJson
             ),
-            timeoutMs = 300000
+            timeoutMs = 600000
         )
+    }
+
+    /** Сколько телефонов уже загрузили клип этой сцены. */
+    fun uploadedForTake(code: String, take: Int): Int {
+        val json = Api.get(mapOf("action" to "files", "code" to code, "take" to take.toString()))
+        val arr = json.optJSONArray("files") ?: return 0
+        return arr.length()
     }
 
     /** Скачать готовый ролик. */

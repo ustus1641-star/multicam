@@ -30,6 +30,7 @@ class ShootActivity : AppCompatActivity() {
         const val EXTRA_AUDIO = "audio"        // all | master
         const val EXTRA_LANDSCAPE = "landscape"
         const val EXTRA_ZOOM = "zoom"
+        const val EXTRA_VIEWS = "views"
 
         fun intent(
             context: Context,
@@ -37,8 +38,10 @@ class ShootActivity : AppCompatActivity() {
             role: String,
             audioMode: String = "all",
             landscape: Boolean = false,
-            zoom: Float = 1f
+            zoom: Float = 1f,
+            views: String = "[]"
         ): Intent = Intent(context, ShootActivity::class.java).apply {
+            putExtra(EXTRA_VIEWS, views)
             putExtra(EXTRA_CODE, code)
             putExtra(EXTRA_ROLE, role)
             putExtra(EXTRA_AUDIO, audioMode)
@@ -70,6 +73,9 @@ class ShootActivity : AppCompatActivity() {
 
     private var cameraReady = false
     private var take = 0
+    private var viewsJson = "[]"
+    private var peersCount = 1
+    private var uploading = false
 
     // состояние записи
     private var state = 0 // 0 — не пишем, 1 — пишем, 2 — пауза
@@ -93,6 +99,7 @@ class ShootActivity : AppCompatActivity() {
         audioMode = intent.getStringExtra(EXTRA_AUDIO) ?: "all"
         landscape = intent.getBooleanExtra(EXTRA_LANDSCAPE, false)
         zoomStart = intent.getFloatExtra(EXTRA_ZOOM, 1f)
+        viewsJson = intent.getStringExtra(EXTRA_VIEWS) ?: "[]"
 
         btnMain = findViewById(R.id.btnMain)
         btnStop = findViewById(R.id.btnStop)
@@ -107,6 +114,7 @@ class ShootActivity : AppCompatActivity() {
         recorder = VideoRec(this, this, findViewById(R.id.previewView))
         recorder.onInfo = { line -> runOnUiThread { } }
         recorder.onError = { line -> runOnUiThread { hint.text = line } }
+        recorder.onFinished = { file -> if (file != null) onClipReady(file) }
 
         btnMain.setOnClickListener { onMainButton() }
         btnStop.setOnClickListener { stopEverything() }
@@ -150,7 +158,7 @@ class ShootActivity : AppCompatActivity() {
             role = role,
             name = MainActivity.deviceName(),
             id = DeviceId.get(this),
-            onPeers = { _, _, _ -> },
+            onPeers = { peers, _, _ -> peersCount = peers.size.coerceAtLeast(1) },
             onStatus = { ok, message -> if (!ok) runOnUiThread { hint.text = "Нет связи: $message" } }
         )
         s.onCommand = { cmd -> if (role == "cam") onCommand(cmd) }
@@ -262,6 +270,67 @@ class ShootActivity : AppCompatActivity() {
         pausedBadge.visibility = View.GONE
         mainLabel.text = "СТАРТ"
         recTime.text = "00:00"
+    }
+
+
+    // ---------- загрузка клипа и сборка ролика ----------
+
+    private fun onClipReady(file: java.io.File) {
+        if (uploading) return
+        uploading = true
+        val myId = DeviceId.get(this)
+        val takeNo = take
+
+        hint.text = "Отправляю клип на сервер…"
+
+        thread(name = "mcam-upload") {
+            try {
+                Uploader.upload(file, code, myId, takeNo) { percent ->
+                    runOnUiThread { hint.text = "Отправляю клип… $percent%" }
+                }
+
+                if (role != "master") {
+                    runOnUiThread { hint.text = "Клип отправлен" }
+                    uploading = false
+                    return@thread
+                }
+
+                // мастер ждёт, пока остальные телефоны загрузят свои клипы
+                var waited = 0
+                while (waited < 90 * 1000) {
+                    val got = try {
+                        Uploader.countUploaded(code, takeNo)
+                    } catch (e: Exception) {
+                        -1
+                    }
+                    if (got >= peersCount) break
+                    Thread.sleep(2000)
+                    waited += 2000
+                    runOnUiThread { hint.text = "Жду остальные телефоны… $got из $peersCount" }
+                }
+
+                runOnUiThread { hint.text = "Собираю ролик…" }
+                val res = Uploader.assemble(code, takeNo, viewsJson)
+                val url = res.optString("url", "")
+                if (url.isEmpty()) throw Exception("сервер не вернул ссылку на ролик")
+
+                val dir = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "MultiCam")
+                if (!dir.exists()) dir.mkdirs()
+                val out = java.io.File(dir, "Ролик_$takeNo.mp4")
+                Uploader.downloadFinal(url, out)
+
+                runOnUiThread {
+                    uploading = false
+                    hint.text = "Ролик готов"
+                    startActivity(ResultActivity.intent(this, out.absolutePath, code, takeNo))
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    uploading = false
+                    hint.text = "Ошибка: ${e.message}"
+                }
+            }
+        }
     }
 
     // ---------- команды мастера (для камеры) ----------

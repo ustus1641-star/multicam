@@ -50,4 +50,54 @@ object Api {
             conn.disconnect()
         }
     }
+
+    /** POST обычной формой (нужен для загрузки клипов по частям). */
+    fun postForm(params: Map<String, String>, timeoutMs: Int = 60000): JSONObject {
+        val body = params.entries.joinToString("&") { (key, value) ->
+            URLEncoder.encode(key, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8")
+        }.toByteArray(Charsets.UTF_8)
+
+        val conn = URL(BASE).openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("Connection", "close")
+        conn.setFixedLengthStreamingMode(body.size)
+
+        try {
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val json = try {
+                JSONObject(text)
+            } catch (e: Exception) {
+                throw ApiError("сервер ответил не по-нашему (HTTP $code)")
+            }
+            if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                throw ApiError(json.optString("error", "HTTP $code"))
+            }
+            return json
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Скачать готовый файл с сервера. */
+    fun download(relativeUrl: String, dest: java.io.File, timeoutMs: Int = 120000) {
+        val base = BASE.substring(0, BASE.lastIndexOf('/') + 1)
+        val conn = URL(base + relativeUrl).openConnection() as HttpURLConnection
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw ApiError("файл не скачался (HTTP $code)")
+            conn.inputStream.use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+        } finally {
+            conn.disconnect()
+        }
+    }
 }

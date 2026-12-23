@@ -286,6 +286,9 @@ class SetupActivity : AppCompatActivity() {
         session?.stop()
         session = null
 
+        val masterNumber = nums[DeviceId.get(this)] ?: 1
+        val views = Uploader.viewsFromOrder(orderInput.text.toString(), stepSeconds, masterNumber)
+
         startActivity(
             ShootActivity.intent(
                 this,
@@ -293,7 +296,8 @@ class SetupActivity : AppCompatActivity() {
                 role = "master",
                 audioMode = if (audioOnlyMaster) "master" else "all",
                 landscape = landscape,
-                zoom = zoomRatio
+                zoom = zoomRatio,
+                views = views
             )
         )
     }

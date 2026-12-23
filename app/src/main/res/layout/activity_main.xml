@@ -3,14 +3,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_deep"
-    android:gravity="center"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
     android:padding="24dp">
 
     <ImageView
-        android:layout_width="112dp"
-        android:layout_height="112dp"
-        android:layout_marginBottom="14dp"
+        android:id="@+id/logo"
+        android:layout_width="124dp"
+        android:layout_height="124dp"
+        android:layout_marginTop="48dp"
         android:contentDescription="Маша"
         android:scaleType="centerCrop"
         android:src="@mipmap/ic_launcher" />
@@ -18,9 +19,10 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:text="Маша-Блогер"
         android:textColor="@color/cream"
-        android:textSize="30sp"
+        android:textSize="27sp"
         android:textStyle="bold" />
 
     <TextView
@@ -30,7 +32,7 @@
         android:gravity="center"
         android:text="Одна сцена — несколько камер"
         android:textColor="@color/muted"
-        android:textSize="15sp" />
+        android:textSize="14sp" />
 
     <Button
         android:id="@+id/btnMaster"
@@ -38,28 +40,26 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="44dp"
         android:background="@drawable/bg_btn_grad"
-        android:padding="18dp"
-        android:text="Я МАСТЕР"
+        android:padding="20dp"
+        android:text="СОЗДАТЬ СЕАНС"
         android:textColor="#2B0F22"
-        android:textSize="18sp"
+        android:textSize="19sp"
         android:textStyle="bold" />
 
     <Button
         android:id="@+id/btnCam"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_card"
-        android:padding="18dp"
-        android:text="Я КАМЕРА"
-        android:textColor="@color/cream"
-        android:textSize="18sp"
-        android:textStyle="bold" />
+        android:layout_marginTop="14dp"
+        android:background="@android:color/transparent"
+        android:text="У меня есть код — войти"
+        android:textColor="@color/muted"
+        android:textSize="16sp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="30dp"
+        android:layout_marginTop="28dp"
         android:gravity="center"
         android:text="@string/app_version"
         android:textColor="#88C9A9C0"

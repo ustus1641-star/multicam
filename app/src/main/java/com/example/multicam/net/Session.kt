@@ -41,6 +41,11 @@ class Session(
     /** Приходит, когда мастер отдал новую команду (старт или стоп записи). */
     var onCommand: ((JSONObject) -> Unit)? = null
 
+    /** Номера камер, назначенные мастером: id телефона → номер. */
+    @Volatile
+    var nums: Map<String, Int> = emptyMap()
+        private set
+
     private var bestOffset = 0.0
     private var bestRtt = Double.MAX_VALUE
     private var lastCid = ""
@@ -101,6 +106,17 @@ class Session(
 
                 val peers = parsePeers(json)
                 firstPoll = false
+
+                val rawNums = json.optJSONObject("nums")
+                if (rawNums != null) {
+                    val map = HashMap<String, Int>()
+                    val it = rawNums.keys()
+                    while (it.hasNext()) {
+                        val key = it.next()
+                        map[key] = rawNums.optInt(key, 1)
+                    }
+                    nums = map
+                }
 
                 val cmd = json.optJSONObject("cmd")
                 var fresh: JSONObject? = null

@@ -9,7 +9,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- верхняя плашка: ● 00:12 -->
     <LinearLayout
         android:id="@+id/recBadge"
         android:layout_width="wrap_content"
@@ -41,15 +40,31 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- зум: появляется по нажатию на кадр и исчезает -->
+    <TextView
+        android:id="@+id/pausedBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="40dp"
+        android:background="@drawable/bg_pill_dark"
+        android:paddingLeft="16dp"
+        android:paddingTop="7dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="7dp"
+        android:text="‖  ПАУЗА"
+        android:textColor="@color/pause_yellow"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/zoomLayer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginBottom="140dp"
         android:layout_marginLeft="14dp"
         android:layout_marginRight="14dp"
+        android:layout_marginBottom="150dp"
         android:orientation="horizontal"
         android:visibility="gone">
 
@@ -57,7 +72,7 @@
             android:id="@+id/zoom1"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
+            android:layout_marginRight="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_dark"
             android:gravity="center"
@@ -68,10 +83,24 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/zoom2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_pill_dark"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="2×"
+            android:textColor="@color/cream"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/zoom3"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
+            android:layout_marginRight="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_dark"
             android:gravity="center"
@@ -85,7 +114,7 @@
             android:id="@+id/zoom6"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
+            android:layout_marginRight="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_dark"
             android:gravity="center"
@@ -99,7 +128,7 @@
             android:id="@+id/zoomPortrait"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.4"
+            android:layout_weight="1.5"
             android:background="@drawable/bg_pill_dark"
             android:gravity="center"
             android:padding="10dp"
@@ -109,38 +138,72 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- подсказка -->
     <TextView
         android:id="@+id/hint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="122dp"
+        android:layout_marginBottom="126dp"
         android:text="нажмите на кадр — покажется зум"
         android:textColor="#88FFF6EF"
         android:textSize="12sp" />
 
-    <!-- кнопки: стоп (появляется) и большая круглая -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingBottom="28dp">
+        android:paddingBottom="26dp">
 
-        <Button
-            android:id="@+id/btnStop"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_marginRight="26dp"
-            android:background="@drawable/bg_round_outline"
-            android:visibility="invisible" />
+        <LinearLayout
+            android:id="@+id/ctlStop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="30dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="invisible">
 
-        <Button
-            android:id="@+id/btnMain"
-            android:layout_width="80dp"
-            android:layout_height="80dp"
-            android:background="@drawable/bg_round_grad" />
+            <Button
+                android:id="@+id/btnStop"
+                android:layout_width="62dp"
+                android:layout_height="62dp"
+                android:background="@drawable/bg_round_outline" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:letterSpacing="0.1"
+                android:text="СТОП"
+                android:textColor="@color/cream"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/btnMain"
+                android:layout_width="86dp"
+                android:layout_height="86dp"
+                android:background="@drawable/bg_round_grad" />
+
+            <TextView
+                android:id="@+id/mainLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:letterSpacing="0.1"
+                android:text="СТАРТ"
+                android:textColor="@color/cream"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

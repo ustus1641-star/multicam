@@ -13,7 +13,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         findViewById<Button>(R.id.btnMaster).setOnClickListener {
-            startActivity(Intent(this, MasterActivity::class.java))
+            startActivity(Intent(this, SetupActivity::class.java))
         }
 
         findViewById<Button>(R.id.btnCam).setOnClickListener {

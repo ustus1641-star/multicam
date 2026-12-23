@@ -29,18 +29,21 @@ class ShootActivity : AppCompatActivity() {
         const val EXTRA_ROLE = "role"          // master | cam
         const val EXTRA_AUDIO = "audio"        // all | master
         const val EXTRA_LANDSCAPE = "landscape"
+        const val EXTRA_ZOOM = "zoom"
 
         fun intent(
             context: Context,
             code: String,
             role: String,
             audioMode: String = "all",
-            landscape: Boolean = false
+            landscape: Boolean = false,
+            zoom: Float = 1f
         ): Intent = Intent(context, ShootActivity::class.java).apply {
             putExtra(EXTRA_CODE, code)
             putExtra(EXTRA_ROLE, role)
             putExtra(EXTRA_AUDIO, audioMode)
             putExtra(EXTRA_LANDSCAPE, landscape)
+            putExtra(EXTRA_ZOOM, zoom)
         }
     }
 
@@ -48,6 +51,7 @@ class ShootActivity : AppCompatActivity() {
     private var role = "cam"
     private var audioMode = "all"
     private var landscape = false
+    private var zoomStart = 1f
 
     private lateinit var recorder: VideoRec
     private var session: Session? = null
@@ -56,6 +60,9 @@ class ShootActivity : AppCompatActivity() {
     private lateinit var btnStop: Button
     private lateinit var recBadge: LinearLayout
     private lateinit var recTime: TextView
+    private lateinit var ctlStop: android.view.View
+    private lateinit var mainLabel: TextView
+    private lateinit var pausedBadge: TextView
     private lateinit var zoomLayer: LinearLayout
     private lateinit var hint: TextView
 
@@ -85,6 +92,7 @@ class ShootActivity : AppCompatActivity() {
         role = intent.getStringExtra(EXTRA_ROLE) ?: "cam"
         audioMode = intent.getStringExtra(EXTRA_AUDIO) ?: "all"
         landscape = intent.getBooleanExtra(EXTRA_LANDSCAPE, false)
+        zoomStart = intent.getFloatExtra(EXTRA_ZOOM, 1f)
 
         btnMain = findViewById(R.id.btnMain)
         btnStop = findViewById(R.id.btnStop)
@@ -92,6 +100,9 @@ class ShootActivity : AppCompatActivity() {
         recTime = findViewById(R.id.recTime)
         zoomLayer = findViewById(R.id.zoomLayer)
         hint = findViewById(R.id.hint)
+        ctlStop = findViewById(R.id.ctlStop)
+        mainLabel = findViewById(R.id.mainLabel)
+        pausedBadge = findViewById(R.id.pausedBadge)
 
         recorder = VideoRec(this, this, findViewById(R.id.previewView))
         recorder.onInfo = { line -> runOnUiThread { } }
@@ -102,6 +113,7 @@ class ShootActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.previewView).setOnClickListener { showZoom() }
         findViewById<TextView>(R.id.zoom1).setOnClickListener { pickZoom(1f, it as TextView) }
+        findViewById<TextView>(R.id.zoom2).setOnClickListener { pickZoom(2f, it as TextView) }
         findViewById<TextView>(R.id.zoom3).setOnClickListener { pickZoom(3f, it as TextView) }
         findViewById<TextView>(R.id.zoom6).setOnClickListener { pickZoom(6f, it as TextView) }
         findViewById<TextView>(R.id.zoomPortrait).setOnClickListener {
@@ -124,6 +136,7 @@ class ShootActivity : AppCompatActivity() {
         recorder.startCamera { ok, error ->
             cameraReady = ok
             recorder.setLandscape(landscape)
+            recorder.setZoom(zoomStart)
             if (!ok) hint.text = "Камера не запустилась: $error"
             else connect()
         }
@@ -156,7 +169,7 @@ class ShootActivity : AppCompatActivity() {
 
     private fun pickZoom(ratio: Float, view: TextView) {
         recorder.setZoom(ratio)
-        for (id in listOf(R.id.zoom1, R.id.zoom3, R.id.zoom6, R.id.zoomPortrait)) {
+        for (id in listOf(R.id.zoom1, R.id.zoom2, R.id.zoom3, R.id.zoom6, R.id.zoomPortrait)) {
             findViewById<TextView>(id).setBackgroundResource(R.drawable.bg_pill_dark)
         }
         view.setBackgroundResource(R.drawable.bg_pill_grad)
@@ -198,9 +211,11 @@ class ShootActivity : AppCompatActivity() {
         pausedTotal = 0L
 
         btnMain.setBackgroundResource(R.drawable.bg_square_red)
-        btnStop.visibility = View.VISIBLE
+        ctlStop.visibility = View.VISIBLE
         recBadge.visibility = View.VISIBLE
+        pausedBadge.visibility = View.GONE
         hint.visibility = View.GONE
+        mainLabel.text = "ПАУЗА"
         main.post(timerTick)
     }
 
@@ -211,6 +226,8 @@ class ShootActivity : AppCompatActivity() {
         recorder.pause()
         btnMain.setBackgroundResource(R.drawable.bg_square_yellow)
         recBadge.visibility = View.GONE
+        pausedBadge.visibility = View.VISIBLE
+        mainLabel.text = "ПРОДОЛЖИТЬ"
 
         if (role == "master") sendCommand("record_pause", 0, take)
     }
@@ -222,6 +239,8 @@ class ShootActivity : AppCompatActivity() {
         recorder.resume()
         btnMain.setBackgroundResource(R.drawable.bg_square_red)
         recBadge.visibility = View.VISIBLE
+        pausedBadge.visibility = View.GONE
+        mainLabel.text = "ПАУЗА"
 
         if (role == "master") sendCommand("record_resume", 0, take)
     }
@@ -238,8 +257,10 @@ class ShootActivity : AppCompatActivity() {
         recorder.stop()
 
         btnMain.setBackgroundResource(R.drawable.bg_round_grad)
-        btnStop.visibility = View.INVISIBLE
+        ctlStop.visibility = View.INVISIBLE
         recBadge.visibility = View.GONE
+        pausedBadge.visibility = View.GONE
+        mainLabel.text = "СТАРТ"
         recTime.text = "00:00"
     }
 

@@ -28,7 +28,7 @@
         </activity>
 
         <activity
-            android:name=".MasterActivity"
+            android:name=".SetupActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:screenOrientation="portrait" />

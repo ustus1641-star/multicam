@@ -68,6 +68,7 @@ class ShootActivity : AppCompatActivity() {
     private lateinit var pausedBadge: TextView
     private lateinit var zoomLayer: LinearLayout
     private lateinit var hint: TextView
+    private lateinit var stopLabel: TextView
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -76,6 +77,7 @@ class ShootActivity : AppCompatActivity() {
     private var viewsJson = "[]"
     private var peersCount = 1
     private var uploading = false
+    private var resultPath: String? = null
 
     // состояние записи
     private var state = 0 // 0 — не пишем, 1 — пишем, 2 — пауза
@@ -107,6 +109,7 @@ class ShootActivity : AppCompatActivity() {
         recTime = findViewById(R.id.recTime)
         zoomLayer = findViewById(R.id.zoomLayer)
         hint = findViewById(R.id.hint)
+        stopLabel = findViewById(R.id.stopLabel)
         ctlStop = findViewById(R.id.ctlStop)
         mainLabel = findViewById(R.id.mainLabel)
         pausedBadge = findViewById(R.id.pausedBadge)
@@ -220,6 +223,8 @@ class ShootActivity : AppCompatActivity() {
 
         btnMain.setBackgroundResource(R.drawable.bg_square_red)
         ctlStop.visibility = View.VISIBLE
+        stopLabel.text = "СТОП"
+        btnStop.setOnClickListener { stopEverything() }
         recBadge.visibility = View.VISIBLE
         pausedBadge.visibility = View.GONE
         hint.visibility = View.GONE
@@ -265,11 +270,26 @@ class ShootActivity : AppCompatActivity() {
         recorder.stop()
 
         btnMain.setBackgroundResource(R.drawable.bg_round_grad)
-        ctlStop.visibility = View.INVISIBLE
         recBadge.visibility = View.GONE
         pausedBadge.visibility = View.GONE
         mainLabel.text = "СТАРТ"
         recTime.text = "00:00"
+
+        // после СТОП слева — «СМОТРЕТЬ» (если ролик готов) или «СТОП» скрыт
+        if (resultPath != null) {
+            ctlStop.visibility = View.VISIBLE
+            stopLabel.text = "СМОТРЕТЬ"
+            btnStop.setOnClickListener { openResult() }
+        } else {
+            ctlStop.visibility = View.INVISIBLE
+            stopLabel.text = "СТОП"
+            btnStop.setOnClickListener { stopEverything() }
+        }
+    }
+
+    private fun openResult() {
+        val path = resultPath ?: return
+        startActivity(ResultActivity.intent(this, path, code, take))
     }
 
 
@@ -281,6 +301,7 @@ class ShootActivity : AppCompatActivity() {
         val myId = DeviceId.get(this)
         val takeNo = take
 
+        hint.visibility = View.VISIBLE
         hint.text = "Отправляю клип на сервер…"
 
         thread(name = "mcam-upload") {
@@ -290,7 +311,10 @@ class ShootActivity : AppCompatActivity() {
                 }
 
                 if (role != "master") {
-                    runOnUiThread { hint.text = "Клип отправлен" }
+                    runOnUiThread {
+                        hint.visibility = View.VISIBLE
+                        hint.text = "Клип отправлен"
+                    }
                     uploading = false
                     return@thread
                 }
@@ -319,14 +343,17 @@ class ShootActivity : AppCompatActivity() {
                 val out = java.io.File(dir, "Ролик_$takeNo.mp4")
                 Uploader.downloadFinal(url, out)
 
+                resultPath = out.absolutePath
                 runOnUiThread {
                     uploading = false
+                    hint.visibility = View.VISIBLE
                     hint.text = "Ролик готов"
                     startActivity(ResultActivity.intent(this, out.absolutePath, code, takeNo))
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     uploading = false
+                    hint.visibility = View.VISIBLE
                     hint.text = "Ошибка: ${e.message}"
                 }
             }
